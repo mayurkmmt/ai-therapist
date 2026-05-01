@@ -1,0 +1,190 @@
+"use client";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Mic, MicOff, PhoneOff, Phone, Clock, AlertTriangle } from "lucide-react";
+import { useCallStore } from "@/store/callStore";
+import Navbar from "@/components/Navbar";
+import AvaOrb from "@/components/AvaOrb";
+
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+export default function CallPage() {
+  const router = useRouter();
+  const {
+    callState, callData, elapsed, muted, error, endedSummary,
+    startCall, endCall, toggleMute, reset,
+  } = useCallStore();
+
+  // Cleanup on unmount
+  useEffect(() => () => { reset(); }, []);
+
+  const remaining =
+    callData?.max_duration_seconds && callData.max_duration_seconds > 0
+      ? Math.max(0, callData.max_duration_seconds - elapsed)
+      : null;
+
+  const isWarning = remaining !== null && remaining <= 30 && remaining > 0;
+
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", position: "relative", zIndex: 1 }}>
+      <Navbar />
+      <main style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 24px" }}>
+        {callState === "ended" && endedSummary ? (
+          <EndedState
+            duration={endedSummary.duration}
+            status={endedSummary.status}
+            onNewSession={reset}
+            onHistory={() => router.push("/history")}
+          />
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 48, width: "100%", maxWidth: 480 }}>
+            <div className="animate-float-up">
+              <AvaOrb
+                isActive={callState === "active" || callState === "connecting"}
+                isSpeaking={callState === "active" && !muted}
+                size="lg"
+              />
+            </div>
+
+            <div className="animate-slide-up delay-100" style={{ textAlign: "center" }}>
+              <h2 className="font-serif" style={{ fontSize: 32, fontWeight: 300, color: "var(--text-primary)", margin: 0, letterSpacing: "-0.01em" }}>
+                {callState === "idle" && "Ready when you are"}
+                {callState === "connecting" && "Connecting to Ava…"}
+                {callState === "active" && "Session in progress"}
+                {callState === "ending" && "Ending session…"}
+              </h2>
+              <p style={{ fontSize: 15, color: "var(--text-secondary)", marginTop: 8, fontWeight: 300 }}>
+                {callState === "idle" && "Start a voice session with Ava, your wellness companion"}
+                {callState === "connecting" && "Please wait while we prepare your private session"}
+                {callState === "active" && "Speak naturally — Ava is listening"}
+                {callState === "ending" && "Saving your session..."}
+              </p>
+            </div>
+
+            {callState === "active" && (
+              <div className="animate-fade-in glass-card" style={{ display: "flex", alignItems: "center", gap: 24, padding: "16px 32px", flexDirection: "column" }}>
+                <div style={{ display: "flex", gap: 32, alignItems: "center" }}>
+                  <div style={{ textAlign: "center" }}>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Elapsed</div>
+                    <div style={{ fontSize: 28, fontVariantNumeric: "tabular-nums", color: "var(--text-primary)", fontWeight: 300 }}>
+                      {formatDuration(elapsed)}
+                    </div>
+                  </div>
+
+                  {remaining !== null && (
+                    <>
+                      <div style={{ width: 1, height: 40, background: "var(--border)" }} />
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 11, color: isWarning ? "var(--warning)" : "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                          {isWarning && <AlertTriangle size={10} />}Remaining
+                        </div>
+                        <div style={{ fontSize: 28, fontVariantNumeric: "tabular-nums", color: isWarning ? "var(--warning)" : "var(--text-primary)", fontWeight: 300 }}>
+                          {formatDuration(remaining)}
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {(callData?.max_duration_seconds === 0 || callData?.max_duration_seconds === -1) && (
+                    <>
+                      <div style={{ width: 1, height: 40, background: "var(--border)" }} />
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Limit</div>
+                        <div style={{ fontSize: 16, color: "var(--sage)", fontWeight: 400 }}>Unlimited</div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {remaining !== null && callData?.max_duration_seconds ? (
+                  <div style={{ width: "100%", height: 2, background: "var(--border)", borderRadius: 1 }}>
+                    <div style={{
+                      height: "100%", borderRadius: 1,
+                      background: isWarning ? "linear-gradient(90deg, var(--warning), #e09050)" : "linear-gradient(90deg, var(--accent), var(--accent-bright))",
+                      width: `${Math.min(100, (elapsed / callData.max_duration_seconds) * 100)}%`,
+                      transition: "width 1s linear",
+                    }} />
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {error && (
+              <div className="animate-slide-up" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderRadius: 8, background: "rgba(224, 112, 112, 0.1)", border: "1px solid rgba(224, 112, 112, 0.2)", color: "#e07070", fontSize: 13, width: "100%" }}>
+                <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                {error}
+              </div>
+            )}
+
+            <div className="animate-slide-up delay-200" style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              {callState === "idle" && (
+                <button className="btn-primary" onClick={startCall} style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 36px", fontSize: 16 }}>
+                  <Phone size={18} />Start Session
+                </button>
+              )}
+              {callState === "connecting" && (
+                <button className="btn-primary" disabled style={{ padding: "16px 36px", display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ width: 18, height: 18, border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "white", borderRadius: "50%", display: "inline-block", animation: "spin-slow 0.8s linear infinite" }} />
+                  Connecting…
+                </button>
+              )}
+              {callState === "active" && (
+                <>
+                  <button onClick={toggleMute} className="btn-ghost" style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 24px", color: muted ? "var(--warning)" : "var(--text-secondary)", borderColor: muted ? "rgba(212,169,106,0.4)" : "var(--border)", background: muted ? "rgba(212,169,106,0.08)" : "transparent" }}>
+                    {muted ? <MicOff size={16} /> : <Mic size={16} />}
+                    {muted ? "Unmute" : "Mute"}
+                  </button>
+                  <button className="btn-danger" onClick={() => endCall("completed")} style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 28px" }}>
+                    <PhoneOff size={16} />End Session
+                  </button>
+                </>
+              )}
+              {callState === "ending" && <button className="btn-ghost" disabled>Saving session…</button>}
+            </div>
+
+            {callState === "idle" && (
+              <p className="animate-fade-in delay-300" style={{ fontSize: 12, color: "var(--text-muted)", textAlign: "center", maxWidth: 340, lineHeight: 1.7 }}>
+                Ava is an AI wellness companion. For mental health emergencies, call{" "}
+                <a href="tel:988" style={{ color: "var(--accent-bright)", textDecoration: "none" }}>988</a>.
+              </p>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function EndedState({ duration, status, onNewSession, onHistory }: { duration: number; status: string; onNewSession: () => void; onHistory: () => void }) {
+  const mins = Math.floor(duration / 60);
+  const secs = duration % 60;
+  return (
+    <div className="animate-float-up" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 32, maxWidth: 440, width: "100%" }}>
+      <AvaOrb size="md" />
+      <div style={{ textAlign: "center" }}>
+        <h2 className="font-serif" style={{ fontSize: 34, fontWeight: 300, margin: 0, color: "var(--text-primary)" }}>Session complete</h2>
+        <p style={{ fontSize: 15, color: "var(--text-secondary)", marginTop: 8, fontWeight: 300 }}>Thank you for sharing with Ava today.</p>
+      </div>
+      <div className="glass-card" style={{ padding: "28px 40px", textAlign: "center", width: "100%" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 8 }}>
+          <Clock size={16} style={{ color: "var(--text-muted)" }} />
+          <span style={{ fontSize: 13, color: "var(--text-muted)", letterSpacing: "0.08em", textTransform: "uppercase" }}>Duration</span>
+        </div>
+        <div style={{ fontSize: 40, fontVariantNumeric: "tabular-nums", color: "var(--text-primary)", fontWeight: 300, marginBottom: 16 }}>
+          {mins}m {secs}s
+        </div>
+        <span className={`badge badge-${status}`} style={{ textTransform: "capitalize" }}>
+          {status === "timed_out" ? "Time limit reached" : "Completed"}
+        </span>
+      </div>
+      <div style={{ display: "flex", gap: 12 }}>
+        <button className="btn-ghost" onClick={onHistory}>View History</button>
+        <button className="btn-primary" onClick={onNewSession}>New Session</button>
+      </div>
+    </div>
+  );
+}
