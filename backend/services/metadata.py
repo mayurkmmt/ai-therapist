@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from config.settings import ELEVENLABS_VOICE_ID, ENVIRONMENT
+from config.settings import ENVIRONMENT
 
 logger = logging.getLogger(__name__)
 

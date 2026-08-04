@@ -8,13 +8,10 @@ from api.core.middleware.auth import JWTAuthMiddleware
 from api.routes import api_router
 from config.settings import CORS_ORIGINS
 from db.engine import engine
-from db.models import Base
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
     yield
     await engine.dispose()
 

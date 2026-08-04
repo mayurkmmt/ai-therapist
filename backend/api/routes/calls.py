@@ -4,7 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas.calls import CallTokenResponse, EndCallRequest, EndCallResponse
-from api.services.call_service import generate_livekit_token, generate_room_name, get_max_call_duration
+from api.services.call_service import (
+    generate_livekit_token,
+    generate_room_name,
+    get_max_call_duration,
+)
 from config.settings import LIVEKIT_URL
 from db.engine import get_session
 from db.queries import create_call_record, end_call_record

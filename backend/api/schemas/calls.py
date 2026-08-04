@@ -7,7 +7,9 @@ class CallTokenResponse(BaseModel):
     livekit_url: str
     max_duration_seconds: int
     call_id: int
-    metadata: str  # JSON string that frontend must attach to participant when connecting
+    metadata: (
+        str  # JSON string that frontend must attach to participant when connecting
+    )
 
 
 class EndCallRequest(BaseModel):

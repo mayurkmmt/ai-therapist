@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import CallHistory, User
@@ -48,7 +48,11 @@ async def end_call_record(
 
     now = datetime.now(timezone.utc)
     call.ended_at = now
-    started = call.started_at.replace(tzinfo=timezone.utc) if call.started_at.tzinfo is None else call.started_at
+    started = (
+        call.started_at.replace(tzinfo=timezone.utc)
+        if call.started_at.tzinfo is None
+        else call.started_at
+    )
     call.duration_secs = int((now - started).total_seconds())
     call.status = status
     await session.commit()
@@ -61,7 +65,9 @@ async def get_call_history(
 ) -> tuple[list[CallHistory], int]:
     # Total count
     count_result = await session.execute(
-        select(func.count()).select_from(CallHistory).where(CallHistory.user_id == user_id)
+        select(func.count())
+        .select_from(CallHistory)
+        .where(CallHistory.user_id == user_id)
     )
     total = count_result.scalar()
 

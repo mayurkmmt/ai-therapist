@@ -42,8 +42,6 @@ class JWTAuthMiddleware(BaseHTTPMiddleware):
                 status_code=401, content={"detail": "Token has expired"}
             )
         except jwt.InvalidTokenError:
-            return JSONResponse(
-                status_code=401, content={"detail": "Invalid token"}
-            )
+            return JSONResponse(status_code=401, content={"detail": "Invalid token"})
 
         return await call_next(request)

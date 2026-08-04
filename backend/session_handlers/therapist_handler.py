@@ -4,7 +4,7 @@ from pathlib import Path
 
 from livekit import agents, api
 from livekit.agents import Agent, AgentSession
-from livekit.plugins import deepgram, elevenlabs, openai, silero
+from livekit.plugins import deepgram, elevenlabs, openai
 
 from config.settings import (
     ELEVENLABS_API_KEY,
@@ -16,7 +16,9 @@ from services.metadata import TherapistMetadata
 
 logger = logging.getLogger("session_handlers.therapist_handler")
 
-PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "therapist_prompt.txt"
+PROMPT_PATH = (
+    Path(__file__).resolve().parent.parent / "prompts" / "therapist_prompt.txt"
+)
 
 
 def load_therapist_prompt() -> str:
@@ -33,12 +35,13 @@ class TherapistAgent(Agent):
 
 ## Current Session Info
 <user_info>
-User Name: {metadata.user_name or 'Unknown'}
-User Email: {metadata.user_email or 'Unknown'}
+User Name: {metadata.user_name or "Unknown"}
+User Email: {metadata.user_email or "Unknown"}
 Preferred Language: {metadata.language}
 </user_info>
 
-If the user has a name, use it naturally in conversation to make the session feel personal.
+If the user has a name, use it naturally in conversation to make the session feel
+personal.
 You must speak in **{metadata.language}**.
 """
 

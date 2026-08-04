@@ -2,7 +2,11 @@ import time
 
 from livekit import api as livekit_api
 
-from config.settings import LIVEKIT_API_KEY, LIVEKIT_API_SECRET, MAX_CALL_DURATION_SECONDS
+from config.settings import (
+    LIVEKIT_API_KEY,
+    LIVEKIT_API_SECRET,
+    MAX_CALL_DURATION_SECONDS,
+)
 
 
 def generate_livekit_token(user_id: int, room_name: str) -> str:
