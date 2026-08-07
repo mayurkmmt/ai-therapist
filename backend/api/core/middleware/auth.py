@@ -24,7 +24,7 @@ def parse_jwt_token(token: str) -> dict:
 
 class JWTAuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        if request.url.path in SKIP_AUTH_PATHS:
+        if request.method == "OPTIONS" or request.url.path in SKIP_AUTH_PATHS:
             return await call_next(request)
 
         auth_header = request.headers.get("Authorization")

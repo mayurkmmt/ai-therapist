@@ -46,6 +46,8 @@ def custom_openapi():
 
 app.openapi = custom_openapi
 
+app.add_middleware(JWTAuthMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -53,8 +55,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-app.add_middleware(JWTAuthMiddleware)
 
 app.include_router(api_router)
 
