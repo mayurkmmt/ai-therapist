@@ -1,5 +1,9 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+if (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_API_URL) {
+  console.warn("[Config Warning] NEXT_PUBLIC_API_URL is not set. Falling back to default.");
+}
+
 // Sync token to cookie so middleware can read it
 function syncCookie(token: string | null) {
   if (typeof document === "undefined") return;
@@ -39,14 +43,33 @@ function getUser(): { user_id: number; email: string } | null {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
+  if (options.body) {
+    headers["Content-Type"] = "application/json";
+  }
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+
+  if (res.status === 401) {
+    clearToken();
+    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+      window.location.href = "/login?error=session_expired";
+    }
+    throw new Error("Session expired. Please log in again.");
+  }
+
   const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || "Request failed");
+  if (!res.ok) {
+    const errorMsg =
+      typeof data.detail === "string"
+        ? data.detail
+        : Array.isArray(data.detail)
+        ? data.detail.map((d: { msg?: string }) => d.msg || "Validation error").join(", ")
+        : "Request failed";
+    throw new Error(errorMsg);
+  }
   return data as T;
 }
 
@@ -63,6 +86,7 @@ export type CallTokenResponse = {
   livekit_url: string;
   max_duration_seconds: number;
   call_id: number;
+  metadata?: string;
 };
 
 export type EndCallResponse = {

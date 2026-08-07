@@ -16,8 +16,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   hydrated: false,
 
   hydrate: () => {
+    const token = api.getToken();
     const user = api.getUser();
-    set({ user, hydrated: true });
+    if (!token || !user) {
+      api.logout();
+      set({ user: null, hydrated: true });
+    } else {
+      set({ user, hydrated: true });
+    }
   },
 
   login: async (email, password) => {

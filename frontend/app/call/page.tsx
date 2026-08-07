@@ -2,7 +2,10 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Mic, MicOff, PhoneOff, Phone, Clock, AlertTriangle } from "lucide-react";
+import { LiveKitRoom, RoomAudioRenderer, useVoiceAssistant, useLocalParticipant } from "@livekit/components-react";
+import "@livekit/components-styles";
 import { useCallStore } from "@/store/callStore";
+import { CallTokenResponse } from "@/lib/api";
 import Navbar from "@/components/Navbar";
 import AvaOrb from "@/components/AvaOrb";
 
@@ -16,11 +19,11 @@ export default function CallPage() {
   const router = useRouter();
   const {
     callState, callData, elapsed, muted, error, endedSummary,
-    startCall, endCall, toggleMute, reset,
+    startCall, endCall, toggleMute, reset, setError,
   } = useCallStore();
 
   // Cleanup on unmount
-  useEffect(() => () => { reset(); }, []);
+  useEffect(() => () => { reset(); }, [reset]);
 
   const remaining =
     callData?.max_duration_seconds && callData.max_duration_seconds > 0
@@ -28,6 +31,28 @@ export default function CallPage() {
       : null;
 
   const isWarning = remaining !== null && remaining <= 30 && remaining > 0;
+
+  const handleStartSession = async () => {
+    setError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      await startCall();
+    } catch (err: unknown) {
+      const isMicError =
+        err instanceof Error &&
+        (err.name === "NotAllowedError" ||
+          err.message.toLowerCase().includes("permission") ||
+          err.message.toLowerCase().includes("notallowed"));
+      setError(
+        isMicError
+          ? "Microphone access is required to start a session. Please click the camera/mic icon in your browser address bar to allow microphone access and try again."
+          : err instanceof Error
+          ? err.message
+          : "Failed to access microphone"
+      );
+    }
+  };
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", position: "relative", zIndex: 1 }}>
@@ -40,12 +65,46 @@ export default function CallPage() {
             onNewSession={reset}
             onHistory={() => router.push("/history")}
           />
+        ) : callState === "active" && callData ? (
+          <LiveKitRoom
+            token={callData.token}
+            serverUrl={callData.livekit_url}
+            connect={true}
+            audio={false}
+            video={false}
+            onError={(err) => {
+              const isMicError =
+                err.name === "NotAllowedError" ||
+                err.message.toLowerCase().includes("permission") ||
+                err.message.toLowerCase().includes("notallowed");
+              setError(
+                isMicError
+                  ? "Microphone permission was denied by your browser."
+                  : err.message
+              );
+            }}
+            onDisconnected={() => endCall("completed")}
+            style={{ width: "100%", display: "flex", justifyContent: "center" }}
+          >
+            <RoomAudioRenderer />
+            <ActiveCallInterface
+              elapsed={elapsed}
+              remaining={remaining}
+              isWarning={isWarning}
+              callData={callData}
+              muted={muted}
+              error={error}
+              toggleMute={toggleMute}
+              endCall={endCall}
+              setError={setError}
+            />
+          </LiveKitRoom>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 48, width: "100%", maxWidth: 480 }}>
             <div className="animate-float-up">
               <AvaOrb
-                isActive={callState === "active" || callState === "connecting"}
-                isSpeaking={callState === "active" && !muted}
+                isActive={callState === "connecting"}
+                isSpeaking={false}
                 size="lg"
               />
             </div>
@@ -54,64 +113,14 @@ export default function CallPage() {
               <h2 className="font-serif" style={{ fontSize: 32, fontWeight: 300, color: "var(--text-primary)", margin: 0, letterSpacing: "-0.01em" }}>
                 {callState === "idle" && "Ready when you are"}
                 {callState === "connecting" && "Connecting to Ava…"}
-                {callState === "active" && "Session in progress"}
                 {callState === "ending" && "Ending session…"}
               </h2>
               <p style={{ fontSize: 15, color: "var(--text-secondary)", marginTop: 8, fontWeight: 300 }}>
                 {callState === "idle" && "Start a voice session with Ava, your wellness companion"}
                 {callState === "connecting" && "Please wait while we prepare your private session"}
-                {callState === "active" && "Speak naturally — Ava is listening"}
                 {callState === "ending" && "Saving your session..."}
               </p>
             </div>
-
-            {callState === "active" && (
-              <div className="animate-fade-in glass-card" style={{ display: "flex", alignItems: "center", gap: 24, padding: "16px 32px", flexDirection: "column" }}>
-                <div style={{ display: "flex", gap: 32, alignItems: "center" }}>
-                  <div style={{ textAlign: "center" }}>
-                    <div style={{ fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Elapsed</div>
-                    <div style={{ fontSize: 28, fontVariantNumeric: "tabular-nums", color: "var(--text-primary)", fontWeight: 300 }}>
-                      {formatDuration(elapsed)}
-                    </div>
-                  </div>
-
-                  {remaining !== null && (
-                    <>
-                      <div style={{ width: 1, height: 40, background: "var(--border)" }} />
-                      <div style={{ textAlign: "center" }}>
-                        <div style={{ fontSize: 11, color: isWarning ? "var(--warning)" : "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
-                          {isWarning && <AlertTriangle size={10} />}Remaining
-                        </div>
-                        <div style={{ fontSize: 28, fontVariantNumeric: "tabular-nums", color: isWarning ? "var(--warning)" : "var(--text-primary)", fontWeight: 300 }}>
-                          {formatDuration(remaining)}
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {(callData?.max_duration_seconds === 0 || callData?.max_duration_seconds === -1) && (
-                    <>
-                      <div style={{ width: 1, height: 40, background: "var(--border)" }} />
-                      <div style={{ textAlign: "center" }}>
-                        <div style={{ fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Limit</div>
-                        <div style={{ fontSize: 16, color: "var(--sage)", fontWeight: 400 }}>Unlimited</div>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {remaining !== null && callData?.max_duration_seconds ? (
-                  <div style={{ width: "100%", height: 2, background: "var(--border)", borderRadius: 1 }}>
-                    <div style={{
-                      height: "100%", borderRadius: 1,
-                      background: isWarning ? "linear-gradient(90deg, var(--warning), #e09050)" : "linear-gradient(90deg, var(--accent), var(--accent-bright))",
-                      width: `${Math.min(100, (elapsed / callData.max_duration_seconds) * 100)}%`,
-                      transition: "width 1s linear",
-                    }} />
-                  </div>
-                ) : null}
-              </div>
-            )}
 
             {error && (
               <div className="animate-slide-up" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderRadius: 8, background: "rgba(224, 112, 112, 0.1)", border: "1px solid rgba(224, 112, 112, 0.2)", color: "#e07070", fontSize: 13, width: "100%" }}>
@@ -122,7 +131,7 @@ export default function CallPage() {
 
             <div className="animate-slide-up delay-200" style={{ display: "flex", alignItems: "center", gap: 16 }}>
               {callState === "idle" && (
-                <button className="btn-primary" onClick={startCall} style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 36px", fontSize: 16 }}>
+                <button className="btn-primary" onClick={handleStartSession} style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 36px", fontSize: 16 }}>
                   <Phone size={18} />Start Session
                 </button>
               )}
@@ -131,17 +140,6 @@ export default function CallPage() {
                   <span style={{ width: 18, height: 18, border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "white", borderRadius: "50%", display: "inline-block", animation: "spin-slow 0.8s linear infinite" }} />
                   Connecting…
                 </button>
-              )}
-              {callState === "active" && (
-                <>
-                  <button onClick={toggleMute} className="btn-ghost" style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 24px", color: muted ? "var(--warning)" : "var(--text-secondary)", borderColor: muted ? "rgba(212,169,106,0.4)" : "var(--border)", background: muted ? "rgba(212,169,106,0.08)" : "transparent" }}>
-                    {muted ? <MicOff size={16} /> : <Mic size={16} />}
-                    {muted ? "Unmute" : "Mute"}
-                  </button>
-                  <button className="btn-danger" onClick={() => endCall("completed")} style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 28px" }}>
-                    <PhoneOff size={16} />End Session
-                  </button>
-                </>
               )}
               {callState === "ending" && <button className="btn-ghost" disabled>Saving session…</button>}
             </div>
@@ -155,6 +153,132 @@ export default function CallPage() {
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+function ActiveCallInterface({
+  elapsed, remaining, isWarning, callData, muted, error, toggleMute, endCall, setError
+}: {
+  elapsed: number;
+  remaining: number | null;
+  isWarning: boolean;
+  callData: CallTokenResponse;
+  muted: boolean;
+  error: string;
+  toggleMute: () => void;
+  endCall: (status?: "completed" | "timed_out") => Promise<void>;
+  setError: (e: string) => void;
+}) {
+  const { state: assistantState } = useVoiceAssistant();
+  const { localParticipant, lastMicrophoneError } = useLocalParticipant();
+
+  useEffect(() => {
+    if (localParticipant) {
+      localParticipant.setMicrophoneEnabled(!muted).catch((err: Error) => {
+        const isMicError =
+          err.name === "NotAllowedError" ||
+          err.message.toLowerCase().includes("permission") ||
+          err.message.toLowerCase().includes("notallowed");
+        if (isMicError) {
+          setError(
+            "Microphone permission was denied by your browser. Please allow microphone access in your browser address bar."
+          );
+        }
+      });
+    }
+  }, [muted, localParticipant, setError]);
+
+  const isSpeaking = assistantState === "speaking";
+  const hasMicAccess = !lastMicrophoneError && !error.toLowerCase().includes("microphone");
+
+  let statusText = "Speak naturally — Ava is listening";
+  if (assistantState === "thinking") statusText = "Ava is reflecting…";
+  else if (assistantState === "speaking") statusText = "Ava is speaking…";
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 48, width: "100%", maxWidth: 480 }}>
+      <div className="animate-float-up">
+        <AvaOrb
+          isActive={true}
+          isSpeaking={isSpeaking}
+          size="lg"
+        />
+      </div>
+
+      <div className="animate-slide-up delay-100" style={{ textAlign: "center" }}>
+        <h2 className="font-serif" style={{ fontSize: 32, fontWeight: 300, color: "var(--text-primary)", margin: 0, letterSpacing: "-0.01em" }}>
+          Session in progress
+        </h2>
+        <p style={{ fontSize: 15, color: "var(--text-secondary)", marginTop: 8, fontWeight: 300 }}>
+          {statusText}
+        </p>
+      </div>
+
+      <div className="animate-fade-in glass-card" style={{ display: "flex", alignItems: "center", gap: 24, padding: "16px 32px", flexDirection: "column" }}>
+        <div style={{ display: "flex", gap: 32, alignItems: "center" }}>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Elapsed</div>
+            <div style={{ fontSize: 28, fontVariantNumeric: "tabular-nums", color: "var(--text-primary)", fontWeight: 300 }}>
+              {formatDuration(elapsed)}
+            </div>
+          </div>
+
+          {remaining !== null && (
+            <>
+              <div style={{ width: 1, height: 40, background: "var(--border)" }} />
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: 11, color: isWarning ? "var(--warning)" : "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                  {isWarning && <AlertTriangle size={10} />}Remaining
+                </div>
+                <div style={{ fontSize: 28, fontVariantNumeric: "tabular-nums", color: isWarning ? "var(--warning)" : "var(--text-primary)", fontWeight: 300 }}>
+                  {formatDuration(remaining)}
+                </div>
+              </div>
+            </>
+          )}
+
+          {(callData?.max_duration_seconds === 0 || callData?.max_duration_seconds === -1) && (
+            <>
+              <div style={{ width: 1, height: 40, background: "var(--border)" }} />
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Limit</div>
+                <div style={{ fontSize: 16, color: "var(--sage)", fontWeight: 400 }}>Unlimited</div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {remaining !== null && callData?.max_duration_seconds ? (
+          <div style={{ width: "100%", height: 2, background: "var(--border)", borderRadius: 1 }}>
+            <div style={{
+              height: "100%", borderRadius: 1,
+              background: isWarning ? "linear-gradient(90deg, var(--warning), #e09050)" : "linear-gradient(90deg, var(--accent), var(--accent-bright))",
+              width: `${Math.min(100, (elapsed / callData.max_duration_seconds) * 100)}%`,
+              transition: "width 1s linear",
+            }} />
+          </div>
+        ) : null}
+      </div>
+
+      {error && (
+        <div className="animate-slide-up" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderRadius: 8, background: "rgba(224, 112, 112, 0.1)", border: "1px solid rgba(224, 112, 112, 0.2)", color: "#e07070", fontSize: 13, width: "100%" }}>
+          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+          {error}
+        </div>
+      )}
+
+      <div className="animate-slide-up delay-200" style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        {hasMicAccess && (
+          <button onClick={toggleMute} className="btn-ghost" style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 24px", color: muted ? "var(--warning)" : "var(--text-secondary)", borderColor: muted ? "rgba(212,169,106,0.4)" : "var(--border)", background: muted ? "rgba(212,169,106,0.08)" : "transparent" }}>
+            {muted ? <MicOff size={16} /> : <Mic size={16} />}
+            {muted ? "Unmute" : "Mute"}
+          </button>
+        )}
+        <button className="btn-danger" onClick={() => endCall("completed")} style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 28px" }}>
+          <PhoneOff size={16} />End Session
+        </button>
+      </div>
     </div>
   );
 }

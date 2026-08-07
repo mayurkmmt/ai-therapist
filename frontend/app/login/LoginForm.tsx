@@ -41,7 +41,19 @@ export default function LoginForm() {
     }
   };
 
-  if (!hydrated) return null;
+  if (!hydrated) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", position: "relative", zIndex: 1 }}>
+        <div style={{ width: "100%", maxWidth: 440, display: "flex", flexDirection: "column", alignItems: "center", gap: 32 }}>
+          <AvaOrb size="md" />
+          <div className="glass-card" style={{ padding: "36px 40px", width: "100%", textAlign: "center" }}>
+            <div style={{ width: 24, height: 24, border: "2px solid rgba(99,152,175,0.3)", borderTopColor: "var(--accent-bright)", borderRadius: "50%", margin: "16px auto", animation: "spin-slow 0.8s linear infinite" }} />
+            <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>Initializing session...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", position: "relative", zIndex: 1 }}>

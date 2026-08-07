@@ -24,7 +24,7 @@ interface HistoryState {
 }
 
 const LIMIT = 10;
-const USE_DUMMY = true; // flip to false to use real API
+const USE_DUMMY = false; // set to false for live backend API
 
 export const useHistoryStore = create<HistoryState>((set, get) => ({
   calls: [],

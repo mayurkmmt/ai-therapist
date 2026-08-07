@@ -59,23 +59,10 @@ export const useCallStore = create<CallStoreState>((set, get) => ({
   startCall: async () => {
     set({ error: "", callState: "connecting" });
     try {
-      // --- DUMMY MODE: comment out api.getCallToken() and use mock below for testing ---
-      // const data = await api.getCallToken();
-      const data: CallTokenResponse = {
-        room_name: "therapist-demo-room",
-        token: "dummy-livekit-token",
-        livekit_url: "wss://demo.livekit.cloud",
-        max_duration_seconds: 120,
-        call_id: Math.floor(Math.random() * 1000),
-      };
-      // ---------------------------------------------------------------------------------
-
-      set({ callData: data });
-      await new Promise((r) => setTimeout(r, 1500)); // simulated connection
+      const data = await api.getCallToken();
+      set({ callData: data, callState: "active", elapsed: 0 });
 
       startTime = Date.now();
-      set({ callState: "active", elapsed: 0 });
-
       timerInterval = setInterval(() => {
         const elapsed = Math.floor((Date.now() - startTime) / 1000);
         set({ elapsed });
@@ -106,12 +93,7 @@ export const useCallStore = create<CallStoreState>((set, get) => ({
     set({ callState: "ending" });
 
     try {
-      // --- DUMMY MODE: comment out api.endCall() and use mock below for testing ---
-      // const result = await api.endCall(callData.call_id, status);
-      await new Promise((r) => setTimeout(r, 600)); // simulated save
-      const result = { duration_secs: elapsed, status };
-      // ---------------------------------------------------------------------------------
-
+      const result = await api.endCall(callData.call_id, status);
       set({ endedSummary: { duration: result.duration_secs, status: result.status }, callState: "ended" });
     } catch {
       set({ endedSummary: { duration: elapsed, status }, callState: "ended" });
