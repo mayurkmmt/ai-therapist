@@ -1,8 +1,8 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Mic, MicOff, PhoneOff, Phone, Clock, AlertTriangle } from "lucide-react";
-import { LiveKitRoom, RoomAudioRenderer, useVoiceAssistant, useLocalParticipant } from "@livekit/components-react";
+import { LiveKitRoom, RoomAudioRenderer, useVoiceAssistant, useLocalParticipant, useTranscriptions } from "@livekit/components-react";
 import "@livekit/components-styles";
 import { useCallStore } from "@/store/callStore";
 import { CallTokenResponse } from "@/lib/api";
@@ -70,7 +70,7 @@ export default function CallPage() {
             token={callData.token}
             serverUrl={callData.livekit_url}
             connect={true}
-            audio={false}
+            audio={true}
             video={false}
             onError={(err) => {
               const isMicError =
@@ -172,6 +172,8 @@ function ActiveCallInterface({
 }) {
   const { state: assistantState } = useVoiceAssistant();
   const { localParticipant, lastMicrophoneError } = useLocalParticipant();
+  const transcriptions = useTranscriptions();
+  const transcriptEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (localParticipant) {
@@ -189,6 +191,11 @@ function ActiveCallInterface({
     }
   }, [muted, localParticipant, setError]);
 
+  // Auto-scroll transcript to the latest message
+  useEffect(() => {
+    transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [transcriptions]);
+
   const isSpeaking = assistantState === "speaking";
   const hasMicAccess = !lastMicrophoneError && !error.toLowerCase().includes("microphone");
 
@@ -196,8 +203,15 @@ function ActiveCallInterface({
   if (assistantState === "thinking") statusText = "Ava is reflecting…";
   else if (assistantState === "speaking") statusText = "Ava is speaking…";
 
+  // Map transcriptions to typed messages with user/agent distinction
+  const transcriptMessages = transcriptions.map((t) => ({
+    id: t.streamInfo.id,
+    message: t.text,
+    isUser: t.participantInfo.identity === localParticipant?.identity,
+  }));
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 48, width: "100%", maxWidth: 480 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 32, width: "100%", maxWidth: 560 }}>
       <div className="animate-float-up">
         <AvaOrb
           isActive={true}
@@ -215,7 +229,78 @@ function ActiveCallInterface({
         </p>
       </div>
 
-      <div className="animate-fade-in glass-card" style={{ display: "flex", alignItems: "center", gap: 24, padding: "16px 32px", flexDirection: "column" }}>
+      {/* Conversation Transcript */}
+      <div
+        className="animate-fade-in"
+        style={{
+          width: "100%",
+          maxHeight: 280,
+          overflowY: "auto",
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+          padding: "16px",
+          borderRadius: 16,
+          background: "rgba(255,255,255,0.03)",
+          border: "1px solid rgba(165, 216, 239, 0.1)",
+          backdropFilter: "blur(10px)",
+          scrollbarWidth: "thin",
+          scrollbarColor: "rgba(165,216,239,0.2) transparent",
+        }}
+      >
+        {transcriptMessages.length === 0 ? (
+          <p style={{ textAlign: "center", fontSize: 13, color: "var(--text-muted)", margin: 0, padding: "12px 0", fontStyle: "italic" }}>
+            Conversation will appear here…
+          </p>
+        ) : (
+          transcriptMessages.map((msg) => {
+            const isUser = msg.isUser;
+            return (
+              <div
+                key={msg.id}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: isUser ? "flex-end" : "flex-start",
+                  gap: 4,
+                }}
+              >
+                <span style={{
+                  fontSize: 10,
+                  color: "var(--text-muted)",
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  paddingInline: 4,
+                }}>
+                  {isUser ? "You" : "Ava"}
+                </span>
+                <div
+                  style={{
+                    maxWidth: "85%",
+                    padding: "10px 14px",
+                    borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
+                    background: isUser
+                      ? "rgba(77, 127, 158, 0.25)"
+                      : "rgba(165, 216, 239, 0.1)",
+                    border: isUser
+                      ? "1px solid rgba(77, 127, 158, 0.3)"
+                      : "1px solid rgba(165, 216, 239, 0.15)",
+                    fontSize: 14,
+                    lineHeight: 1.6,
+                    color: isUser ? "var(--text-primary)" : "rgba(220, 240, 252, 0.9)",
+                    fontWeight: 300,
+                  }}
+                >
+                  {msg.message}
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div ref={transcriptEndRef} />
+      </div>
+
+      <div className="animate-fade-in glass-card" style={{ display: "flex", alignItems: "center", gap: 24, padding: "16px 32px", flexDirection: "column", width: "100%" }}>
         <div style={{ display: "flex", gap: 32, alignItems: "center" }}>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 11, color: "var(--text-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>Elapsed</div>
