@@ -76,17 +76,6 @@ View detailed past therapy logs, completion status, and session metrics.
 
 ---
 
-## 🐳 Docker Deployment
-
-To build and run the application via Docker:
-
-```bash
-docker build -t ai-therapist .
-docker run --env-file backend/.env -p 8000:8000 -p 8081:8081 ai-therapist
-```
-
----
-
 ## 📄 License & Disclaimer
 
 *Disclaimer: Ava is an AI wellness tool designed to support personal well-being and is not a replacement for professional medical advice, diagnosis, or treatment. If you are experiencing a crisis, please reach out to professional emergency services.*
