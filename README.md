@@ -76,56 +76,6 @@ View detailed past therapy logs, completion status, and session metrics.
 
 ---
 
-## 🚀 Quick Start
-
-### 1. Prerequisites
-Ensure you have the following tools installed:
-- [Python 3.11+](https://www.python.org/)
-- [`uv`](https://astral.sh/uv) package manager: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-- [Node.js 18+](https://nodejs.org/) & `npm`
-
-### 2. Setup Environment
-
-Run the automated setup script from the root directory:
-
-```bash
-chmod +x setup.sh
-./setup.sh
-```
-
-Configure your environment variables in `backend/.env`:
-
-```env
-LIVEKIT_URL=wss://your-livekit-server-url
-LIVEKIT_API_KEY=your_livekit_api_key
-LIVEKIT_API_SECRET=your_livekit_api_secret
-
-OPENAI_API_KEY=your_openai_api_key
-ELEVENLABS_API_KEY=your_elevenlabs_api_key
-ELEVENLABS_VOICE_ID=your_voice_id
-DEEPGRAM_API_KEY=your_deepgram_api_key
-
-AUTH_SECRET_KEY=your_secure_jwt_secret
-```
-
-### 3. Run Development Servers
-
-**Option A: Single Command Startup**
-```bash
-cd backend
-chmod +x start_servers.sh
-./start_servers.sh
-```
-
-**Option B: Manual Startup**
-- **Backend API**: `cd backend && uv run uvicorn api.app:app --reload`
-- **LiveKit Agent**: `cd backend && uv run python main.py dev`
-- **Frontend App**: `cd frontend && npm run dev`
-
-Open your browser at `http://localhost:3000` (or `http://localhost:3001`).
-
----
-
 ## 🐳 Docker Deployment
 
 To build and run the application via Docker:
